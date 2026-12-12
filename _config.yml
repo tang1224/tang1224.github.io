@@ -1,1 +1,19 @@
 theme: jekyll-theme-merlot
+
+# index.html is a custom page. Its front matter sets `layout: none`, and
+# _layouts/none.html prints that page unchanged so the Merlot theme cannot
+# wrap or replace it. Commission rules in content/*.md are included and
+# rendered with markdownify when GitHub Pages builds the site.
+optional_front_matter:
+  enabled: false
+
+kramdown:
+  input: GFM
+  hard_wrap: false
+  auto_ids: false
+  smart_quotes: ["apos", "apos", "quot", "quot"]
+  entity_output: as_char
+
+# Leave hand-written HTML on the layout named in its own front matter.
+jekyll-default-layout:
+  html_pages: false
