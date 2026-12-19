@@ -525,11 +525,18 @@ layout: none
       font-weight: 700;
       font-size: 22px;
     }
-    .receipt-disclaimer {
+    .receipt-disclaimer,
+    .receipt-credit,
+    .receipt-storage-notice {
       margin: 12px 0 0;
       color: var(--muted);
       font-size: 16px;
       line-height: 1.65;
+      overflow-wrap: anywhere;
+    }
+    .receipt-credit {
+      color: var(--tomato);
+      font-weight: 600;
     }
     .receipt-actions {
       display: flex;
@@ -829,6 +836,8 @@ layout: none
         <div class="receipt-surcharge" id="receiptSurchargeRow" hidden><span>不公開委託 +50%</span><span class="receipt-price tabular" id="receiptSurcharge">—</span></div>
         <div class="receipt-total-row"><strong>預估總價</strong><span class="receipt-total tabular" id="receiptTotal">—</span></div>
         <p class="receipt-disclaimer">此為預估報價，實際金額以討論確認為準</p>
+        <p class="receipt-credit">IG/Threads: @risppf666</p>
+        <p class="receipt-storage-notice">此為價格試算單，內容不會儲存在網站，請拿試算單找我討論詳細的委託內容</p>
         <div class="receipt-actions">
           <button class="pill" type="button" id="saveQuoteBtn">儲存報價單圖片</button>
           <button class="pill secondary" type="button" id="copyQuoteBtn">複製報價明細</button>
@@ -1095,6 +1104,7 @@ layout: none
     rows.push('');
     rows.push('此為預估報價，實際金額以討論確認為準');
     rows.push('IG/Threads: @risppf666');
+    rows.push('此為價格試算單，內容不會儲存在網站，請拿試算單找我討論詳細的委託內容');
     return rows.join('\n');
   }
 
@@ -1162,6 +1172,7 @@ layout: none
     blocks.push({ rule: true, gap: 22 });
     pushWrapped('此為預估報價，實際金額以討論確認為準', '400 18px "Noto Sans TC", sans-serif', '#5A4B3C', 18, 18);
     blocks.push({ text: 'IG/Threads: @risppf666', font: '600 20px "Noto Sans TC", sans-serif', color: '#B83A28', size: 20, gap: 14 });
+    pushWrapped('此為價格試算單，內容不會儲存在網站，請拿試算單找我討論詳細的委託內容', '400 18px "Noto Sans TC", sans-serif', '#5A4B3C', 18, 12);
 
     let height = pad + 28;
     blocks.forEach((block) => { height += (block.gap || 0) + (block.rule ? 8 : block.size + 8); });
