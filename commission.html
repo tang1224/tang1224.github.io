@@ -437,9 +437,11 @@ layout: none
     .note-field label {
       display: block;
       font-weight: 600;
-      margin-bottom: 8px;
+      margin: 14px 0 8px;
     }
-    .note-field input {
+    .note-field label:first-of-type { margin-top: 0; }
+    .note-field input,
+    .note-field textarea {
       width: 100%;
       min-height: 44px;
       padding: 10px 12px;
@@ -447,11 +449,16 @@ layout: none
       background: var(--paper);
       color: var(--ink);
       font-size: 16px;
+      line-height: 1.6;
+    }
+    .note-field textarea {
+      min-height: 112px;
+      resize: vertical;
     }
     .note-field .hint {
       margin: 8px 0 0;
       color: var(--muted);
-      font-size: 14px;
+      font-size: 16px;
     }
 
     .receipt-kicker {
@@ -480,6 +487,16 @@ layout: none
       font-size: 16px;
     }
     .receipt-lines .label { min-width: 0; overflow-wrap: anywhere; }
+    .receipt-lines li.receipt-note-line {
+      display: block;
+    }
+    .receipt-note {
+      display: block;
+      margin-top: 4px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
     .receipt-empty { color: var(--muted); }
     .receipt-subtotal,
     .receipt-surcharge {
@@ -796,8 +813,10 @@ layout: none
         </div>
 
         <div class="note-field">
-          <label for="clientNote">委託備註／暱稱</label>
-          <input id="clientNote" name="clientNote" type="text" maxlength="40" autocomplete="nickname" placeholder="選填，會寫進報價單圖片">
+          <label for="clientNickname">委託人暱稱（選填）</label>
+          <input id="clientNickname" name="clientNickname" type="text" maxlength="40" autocomplete="nickname" placeholder="方便稱呼即可">
+          <label for="clientNote">委託備註（選填）</label>
+          <textarea id="clientNote" name="clientNote" rows="4" maxlength="500" placeholder="可填寫角色特徵、參考方向、希望交期或想補充的說明"></textarea>
           <p class="hint">選填。儲存圖片或複製明細時會一併帶上。</p>
         </div>
       </form>
@@ -824,7 +843,7 @@ layout: none
 
     <footer>
       <span>© Rispapafu, all rights reserved</span>
-      <a href="https://www.threads.net/@risppf666" target="_blank" rel="noopener">@risppf666</a>
+      <a href="https://www.threads.net/@risppf666" target="_blank" rel="noopener">IG/Threads: @risppf666</a>
       <span>٩(๑❛ᴗ❛๑)۶</span>
     </footer>
   </div>
@@ -908,7 +927,8 @@ layout: none
     const people = selected('people');
     const background = selected('background');
     const addons = selectedAddons();
-    const note = document.getElementById('clientNote').value.trim();
+    const nickname = document.getElementById('clientNickname').value.trim();
+    const note = document.getElementById('clientNote').value.replace(/\s+$/g, '').replace(/^\s+/g, '');
     if (!base) return null;
 
     const allowPeople = base.dataset.allowPeople === 'true';
@@ -973,17 +993,10 @@ layout: none
     const percent = percentAddon ? Number(percentAddon.dataset.percentage) : 0;
     const surchargeMin = percent ? subMin * percent / 100 : 0;
     const surchargeMax = percent ? subMax * percent / 100 : 0;
-    if (percentAddon) {
-      lines.push({
-        label: `加購：${percentAddon.dataset.name}（+${percent}%）`,
-        min: surchargeMin,
-        max: surchargeMax,
-        starting: false
-      });
-    }
 
     return {
       lines,
+      nickname,
       note,
       subMin,
       subMax,
@@ -1025,9 +1038,26 @@ layout: none
       }
       list.appendChild(li);
     });
+    if (state.nickname) {
+      const li = document.createElement('li');
+      li.className = 'receipt-note-line';
+      const label = document.createElement('span');
+      label.className = 'label';
+      label.textContent = `委託人暱稱：${state.nickname}`;
+      li.appendChild(label);
+      list.appendChild(li);
+    }
     if (state.note) {
       const li = document.createElement('li');
-      li.innerHTML = `<span class="label">備註／暱稱：${state.note.replace(/[&<>"']/g, (ch) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))}</span>`;
+      li.className = 'receipt-note-line';
+      const label = document.createElement('span');
+      label.className = 'label';
+      label.textContent = '委託備註：';
+      const body = document.createElement('span');
+      body.className = 'receipt-note';
+      body.textContent = state.note;
+      li.appendChild(label);
+      li.appendChild(body);
       list.appendChild(li);
     }
     document.getElementById('receiptSubtotal').textContent = money(state.subMin, state.hasRange ? state.subMax : null, state.starting);
@@ -1048,7 +1078,11 @@ layout: none
       'RISPAPAFU · 委託估價單',
       `日期：${date}`
     ];
-    if (state.note) rows.push(`委託備註／暱稱：${state.note}`);
+    if (state.nickname) rows.push(`委託人暱稱：${state.nickname}`);
+    if (state.note) {
+      rows.push('委託備註：');
+      rows.push(state.note);
+    }
     rows.push('');
     state.lines.forEach((line) => {
       if (line.noteOnly) rows.push(line.label);
@@ -1060,25 +1094,32 @@ layout: none
     rows.push(`預估總價：${money(state.totalMin, state.hasRange ? state.totalMax : null, state.starting)}`);
     rows.push('');
     rows.push('此為預估報價，實際金額以討論確認為準');
-    rows.push('@risppf666');
+    rows.push('IG/Threads: @risppf666');
     return rows.join('\n');
   }
 
   function wrapText(ctx, text, maxWidth) {
-    const chars = Array.from(text);
+    const paragraphs = String(text).split(/\r?\n/);
     const lines = [];
-    let current = '';
-    chars.forEach((ch) => {
-      const next = current + ch;
-      if (ctx.measureText(next).width > maxWidth && current) {
-        lines.push(current);
-        current = ch;
-      } else {
-        current = next;
+    paragraphs.forEach((paragraph) => {
+      if (paragraph === '') {
+        lines.push('');
+        return;
       }
+      const chars = Array.from(paragraph);
+      let current = '';
+      chars.forEach((ch) => {
+        const next = current + ch;
+        if (ctx.measureText(next).width > maxWidth && current) {
+          lines.push(current);
+          current = ch;
+        } else {
+          current = next;
+        }
+      });
+      if (current) lines.push(current);
     });
-    if (current) lines.push(current);
-    return lines;
+    return lines.length ? lines : [''];
   }
 
   async function drawQuoteCard(state) {
@@ -1102,7 +1143,11 @@ layout: none
 
     blocks.push({ text: 'RISPAPAFU · 委託估價單', font: 'italic 600 36px "Cormorant Garamond", "Noto Serif TC", serif', color: '#2A211B', size: 36, gap: 0 });
     blocks.push({ text: date, font: '400 20px "Noto Sans TC", sans-serif', color: '#5A4B3C', size: 20, gap: 16 });
-    if (state.note) pushWrapped(`委託備註／暱稱：${state.note}`, '500 22px "Noto Sans TC", sans-serif', '#2A211B', 22, 18);
+    if (state.nickname) pushWrapped(`委託人暱稱：${state.nickname}`, '500 22px "Noto Sans TC", sans-serif', '#2A211B', 22, 18);
+    if (state.note) {
+      pushWrapped('委託備註：', '500 22px "Noto Sans TC", sans-serif', '#2A211B', 22, 18);
+      pushWrapped(state.note, '400 20px "Noto Sans TC", sans-serif', '#2A211B', 20, 8);
+    }
     blocks.push({ rule: true, gap: 22 });
     state.lines.forEach((line) => {
       const price = line.noteOnly ? '' : money(line.min, line.max === line.min ? null : line.max, line.starting);
@@ -1116,7 +1161,7 @@ layout: none
     blocks.push({ text: '預估總價', price: money(state.totalMin, state.hasRange ? state.totalMax : null, state.starting), font: '700 30px "Noto Serif TC", serif', color: '#7A1F2B', size: 30, gap: 22, leader: true });
     blocks.push({ rule: true, gap: 22 });
     pushWrapped('此為預估報價，實際金額以討論確認為準', '400 18px "Noto Sans TC", sans-serif', '#5A4B3C', 18, 18);
-    blocks.push({ text: '@risppf666', font: '600 20px "Noto Sans TC", sans-serif', color: '#B83A28', size: 20, gap: 14 });
+    blocks.push({ text: 'IG/Threads: @risppf666', font: '600 20px "Noto Sans TC", sans-serif', color: '#B83A28', size: 20, gap: 14 });
 
     let height = pad + 28;
     blocks.forEach((block) => { height += (block.gap || 0) + (block.rule ? 8 : block.size + 8); });
@@ -1203,6 +1248,7 @@ layout: none
 
   fillPriceLabels();
   document.getElementById('quoteForm').addEventListener('change', renderReceipt);
+  document.getElementById('clientNickname').addEventListener('input', renderReceipt);
   document.getElementById('clientNote').addEventListener('input', renderReceipt);
   document.getElementById('saveQuoteBtn').addEventListener('click', saveQuoteImage);
   document.getElementById('copyQuoteBtn').addEventListener('click', copyQuote);
