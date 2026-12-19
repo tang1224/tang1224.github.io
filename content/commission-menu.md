@@ -1,0 +1,141 @@
+---
+# ============================================================
+# 委託估價單（唯一需要手動編輯的檔案）
+# 改價格、說明、開關後存檔即可；不必改 HTML 或 JavaScript。
+# 每個可選項目都必須寫 open: true 或 open: false。
+#   open: true  → 委託人可以勾選
+#   open: false → 頁面仍會顯示，但呈灰色「暫不開放」，無法勾選
+# 把 open: false 改成 open: true 後，該項目會立刻變成可選。
+# ============================================================
+
+# 此檔會被 Jekyll 讀進 commission.html；請維持 layout: none，避免主題版面包住內容。
+layout: none
+# 估價資料頁不需要出現在網站導覽；仍會產出，方便建置時讀取 front matter 與內文。
+permalink: /content/commission-menu.html
+
+# 頁首標題與眉標（可改文案，不影響計價）
+page_eyebrow: "05 / Quote"
+page_title: "委託估價單"
+page_note: "勾選品項後，右側會即時列出預估明細。實際金額以討論確認為準。"
+
+# ------------------------------------------------------------
+# 主品項（單選）
+# price：新台幣整數
+# price_max：若有價格區間，填上限；沒有區間就省略
+# is_starting_price：true 時顯示「起」
+# allow_people_multiplier：true 才會啟用下方「人數」乘算
+# note：顯示在品項下方的短說明
+# ------------------------------------------------------------
+base_items:
+  - id: hatch-bust
+    name: 正面排線頭像
+    price: 700
+    open: true
+    allow_people_multiplier: false
+    note: 人類／寵物／動物／非人皆可，需附清楚參考圖
+
+  - id: duo-doodle
+    name: 雙人塗鴉＋簡單陰影
+    price: 1100
+    price_max: 1200
+    open: true
+    allow_people_multiplier: false
+    note: 半身～大腿互動為主（約 1,100～1,200 元，視細節調整）
+
+  - id: clear-half
+    name: 清透彩色・半身
+    price: 1100
+    open: true
+    allow_people_multiplier: true
+    note: 單人基準價，可搭配雙人互動
+
+  - id: clear-full
+    name: 清透彩色・全身
+    price: 1600
+    open: true
+    allow_people_multiplier: true
+    note: 單人基準價，可搭配雙人互動
+
+# ------------------------------------------------------------
+# 人數（單選）
+# 僅當所選主品項 allow_people_multiplier: true 時啟用。
+# 否則頁面會提示該品項已含固定人數，不重複乘算。
+# multiplier：乘在主品項價格上（雙人互動為 1.8）
+# ------------------------------------------------------------
+people_items:
+  - id: one
+    name: 單人
+    multiplier: 1
+    open: true
+
+  - id: two
+    name: 雙人互動
+    multiplier: 1.8
+    open: true
+    note: 主打 CP 雙人互動構圖（主品項 ×1.8）
+
+# ------------------------------------------------------------
+# 背景（單選）
+# price: 0 表示不加價
+# ------------------------------------------------------------
+background_items:
+  - id: none
+    name: 無背景／純色底
+    price: 0
+    open: true
+
+  - id: simple
+    name: 簡單背景／裝飾元素
+    price: 300
+    open: true
+    note: 色塊、漸層、簡易小物或幾何裝飾
+
+  - id: full-scene
+    name: 完整場景背景
+    price: 800
+    is_starting_price: true
+    open: false
+    note: 完整環境與光影場景（800 起，日後開放）
+
+# ------------------------------------------------------------
+# 加購項目（複選）
+# percentage：依「主品項＋人數乘算＋背景＋其他加購」的小計加收百分比
+# ------------------------------------------------------------
+addon_items:
+  - id: large-prop
+    name: 大型物件／道具
+    price: 300
+    open: true
+    note: 如泳圈、武器、大型配件等
+
+  - id: complex-outfit
+    name: 複雜服設／配件
+    price: 300
+    open: true
+    note: 視細節複雜度微調
+
+  - id: private
+    name: 不公開委託
+    percentage: 50
+    open: true
+    note: 不公開於作品集與社群（總價 +50%）
+---
+
+### 估價說明
+
+此頁金額為**預估報價**，實際金額、尺寸與交期以討論確認為準。
+
+### 付款方式
+
+1. 台幣轉帳：提供郵局帳號
+2. 美金轉帳：提供鏈上錢包地址
+3. 美金刷信用卡：委託人需有 RedotPay 帳戶
+
+草稿確認後請於三日內完成全額付款；付款完成後才正式進入繪製。
+
+### 其他提醒
+
+- 主打 CP 雙人互動構圖。清透彩色半身／全身可再選「雙人互動」。
+- 「正面排線頭像」依本頁所列開放；人類、寵物、動物與非人均可，請附清楚參考圖。
+- 「完整場景背景」目前暫不開放，開放後會在此頁改為可選。
+- 不公開委託為總價加收 50%，完成後不展示於作品集與社群。
