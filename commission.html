@@ -893,6 +893,7 @@ layout: none
                 data-name="{{ item.name | escape }}"
                 {% if item.price %}data-price="{{ item.price }}"{% endif %}
                 {% if item.percentage %}data-percentage="{{ item.percentage }}"{% endif %}
+                {% if item.percentage_max %}data-percentage-max="{{ item.percentage_max }}"{% endif %}
                 data-open="{% if item.open %}true{% else %}false{% endif %}"
                 data-returning-only="{% if item.returning_only %}true{% else %}false{% endif %}"
                 {% if item.open != true or item.returning_only %}disabled{% endif %}
@@ -925,7 +926,7 @@ layout: none
         <p class="receipt-date" id="receiptDate"></p>
         <ul class="receipt-lines" id="receiptLines"></ul>
         <div class="receipt-subtotal"><span>小計</span><span class="receipt-price tabular" id="receiptSubtotal">—</span></div>
-        <div class="receipt-surcharge" id="receiptSurchargeRow" hidden><span>不公開委託 +50%</span><span class="receipt-price tabular" id="receiptSurcharge">—</span></div>
+        <div id="receiptSurcharges"></div>
         <div class="receipt-total-row"><strong>預估總價</strong><span class="receipt-total tabular" id="receiptTotal">—</span></div>
         <p class="receipt-disclaimer">此為預估報價，實際金額以討論確認為準</p>
         <p class="receipt-credit">IG/Threads: @risppf666</p>
@@ -1002,7 +1003,9 @@ layout: none
         const m = Number(input.dataset.multiplier);
         label.textContent = m === 1 ? '×1' : `×${m}`;
       } else if (input.dataset.percentage) {
-        label.textContent = `+${input.dataset.percentage}%`;
+        const pctMin = Number(input.dataset.percentage);
+        const pctMax = input.dataset.percentageMax != null ? Number(input.dataset.percentageMax) : pctMin;
+        label.textContent = pctMax !== pctMin ? `+${pctMin}%～${pctMax}%` : `+${pctMin}%`;
       } else if (input.dataset.price != null) {
         const min = Number(input.dataset.price);
         const max = input.dataset.priceMax != null ? Number(input.dataset.priceMax) : min;
@@ -1169,10 +1172,24 @@ layout: none
 
     const subMin = baseMin + bgMin + extraMin;
     const subMax = baseMax + bgMax + extraMax;
-    const percentAddon = addons.find((addon) => addon.dataset.percentage);
-    const percent = percentAddon ? Number(percentAddon.dataset.percentage) : 0;
-    const surchargeMin = percent ? subMin * percent / 100 : 0;
-    const surchargeMax = percent ? subMax * percent / 100 : 0;
+    const surcharges = [];
+    let surchargeMin = 0;
+    let surchargeMax = 0;
+    addons.forEach((addon) => {
+      if (!addon.dataset.percentage) return;
+      const pctMin = Number(addon.dataset.percentage);
+      const pctMax = addon.dataset.percentageMax != null ? Number(addon.dataset.percentageMax) : pctMin;
+      const addonMin = Math.round(subMin * pctMin / 100);
+      const addonMax = Math.round(subMax * pctMax / 100);
+      const pctLabel = pctMax !== pctMin ? `+${pctMin}%～${pctMax}%` : `+${pctMin}%`;
+      surchargeMin += addonMin;
+      surchargeMax += addonMax;
+      surcharges.push({
+        label: `${addon.dataset.name}（${pctLabel}）`,
+        min: addonMin,
+        max: addonMax
+      });
+    });
 
     return {
       lines,
@@ -1180,14 +1197,22 @@ layout: none
       note,
       subMin,
       subMax,
+      surcharges,
       surchargeMin,
       surchargeMax,
-      percent,
       totalMin: subMin + surchargeMin,
       totalMax: subMax + surchargeMax,
       starting,
-      hasRange: subMax !== subMin
+      hasRange: subMax !== subMin || surchargeMax !== surchargeMin
     };
+  }
+
+  function rangeMoney(min, max, starting) {
+    return money(min, max !== min ? max : null, starting);
+  }
+
+  function surchargeMoney(min, max) {
+    return `+${rangeMoney(min, max, false)}`;
   }
 
   function renderReceipt() {
@@ -1202,7 +1227,7 @@ layout: none
       list.innerHTML = '<li class="receipt-empty"><span class="label">請先選擇主品項</span></li>';
       document.getElementById('receiptSubtotal').textContent = '—';
       document.getElementById('receiptTotal').textContent = '—';
-      document.getElementById('receiptSurchargeRow').hidden = true;
+      document.getElementById('receiptSurcharges').innerHTML = '';
       return;
     }
     state.lines.forEach((line) => {
@@ -1241,16 +1266,22 @@ layout: none
       li.appendChild(body);
       list.appendChild(li);
     }
-    document.getElementById('receiptSubtotal').textContent = money(state.subMin, state.hasRange ? state.subMax : null, state.starting);
-    const surchargeRow = document.getElementById('receiptSurchargeRow');
-    if (state.percent) {
-      surchargeRow.hidden = false;
-      surchargeRow.querySelector('span').textContent = `不公開委託 +${state.percent}%`;
-      document.getElementById('receiptSurcharge').textContent = money(state.surchargeMin, state.hasRange ? state.surchargeMax : null, false);
-    } else {
-      surchargeRow.hidden = true;
-    }
-    document.getElementById('receiptTotal').textContent = money(state.totalMin, state.hasRange ? state.totalMax : null, state.starting);
+    document.getElementById('receiptSubtotal').textContent = rangeMoney(state.subMin, state.subMax, state.starting);
+    const surchargeBox = document.getElementById('receiptSurcharges');
+    surchargeBox.innerHTML = '';
+    state.surcharges.forEach((surcharge) => {
+      const row = document.createElement('div');
+      row.className = 'receipt-surcharge';
+      const label = document.createElement('span');
+      label.textContent = surcharge.label;
+      const price = document.createElement('span');
+      price.className = 'receipt-price tabular';
+      price.textContent = surchargeMoney(surcharge.min, surcharge.max);
+      row.appendChild(label);
+      row.appendChild(price);
+      surchargeBox.appendChild(row);
+    });
+    document.getElementById('receiptTotal').textContent = rangeMoney(state.totalMin, state.totalMax, state.starting);
   }
 
   function quoteText(state) {
@@ -1270,9 +1301,11 @@ layout: none
       else rows.push(`${line.label}    ${money(line.min, line.max === line.min ? null : line.max, line.starting)}`);
     });
     rows.push('');
-    rows.push(`小計：${money(state.subMin, state.hasRange ? state.subMax : null, state.starting)}`);
-    if (state.percent) rows.push(`不公開委託 +${state.percent}%：${money(state.surchargeMin, state.hasRange ? state.surchargeMax : null, false)}`);
-    rows.push(`預估總價：${money(state.totalMin, state.hasRange ? state.totalMax : null, state.starting)}`);
+    rows.push(`小計：${rangeMoney(state.subMin, state.subMax, state.starting)}`);
+    state.surcharges.forEach((surcharge) => {
+      rows.push(`${surcharge.label}：${surchargeMoney(surcharge.min, surcharge.max)}`);
+    });
+    rows.push(`預估總價：${rangeMoney(state.totalMin, state.totalMax, state.starting)}`);
     rows.push('');
     rows.push('此為預估報價，實際金額以討論確認為準');
     rows.push('IG/Threads: @risppf666');
@@ -1336,11 +1369,11 @@ layout: none
       blocks.push({ text: line.label, price, font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: !line.noteOnly });
     });
     blocks.push({ rule: true, gap: 22 });
-    blocks.push({ text: '小計', price: money(state.subMin, state.hasRange ? state.subMax : null, state.starting), font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: true });
-    if (state.percent) {
-      blocks.push({ text: `不公開委託 +${state.percent}%`, price: money(state.surchargeMin, state.hasRange ? state.surchargeMax : null, false), font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: true });
-    }
-    blocks.push({ text: '預估總價', price: money(state.totalMin, state.hasRange ? state.totalMax : null, state.starting), font: '700 30px "Noto Serif TC", serif', color: '#7A1F2B', size: 30, gap: 22, leader: true });
+    blocks.push({ text: '小計', price: rangeMoney(state.subMin, state.subMax, state.starting), font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: true });
+    state.surcharges.forEach((surcharge) => {
+      blocks.push({ text: surcharge.label, price: surchargeMoney(surcharge.min, surcharge.max), font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: true });
+    });
+    blocks.push({ text: '預估總價', price: rangeMoney(state.totalMin, state.totalMax, state.starting), font: '700 30px "Noto Serif TC", serif', color: '#7A1F2B', size: 30, gap: 22, leader: true });
     blocks.push({ rule: true, gap: 22 });
     pushWrapped('此為預估報價，實際金額以討論確認為準', '400 18px "Noto Sans TC", sans-serif', '#5A4B3C', 18, 18);
     blocks.push({ text: 'IG/Threads: @risppf666', font: '600 20px "Noto Sans TC", sans-serif', color: '#B83A28', size: 20, gap: 14 });
