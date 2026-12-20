@@ -258,6 +258,11 @@ layout: none
       font-size: 16px;
       line-height: 1.75;
     }
+    .quote-hero .quote-artwork-note {
+      margin-top: 10px;
+      color: var(--ink);
+      font-weight: 600;
+    }
 
     .quote-layout {
       display: grid;
@@ -459,6 +464,55 @@ layout: none
       background: var(--tint);
     }
     .people-block.is-locked .choice:hover { border-color: var(--line); }
+    .people-stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 0 34px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+    }
+    .people-stepper-label {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      margin-right: auto;
+    }
+    .people-stepper button {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      border: 1px solid var(--olive);
+      background: transparent;
+      color: var(--olive-dark);
+      font-size: 22px;
+      font-weight: 600;
+      line-height: 1;
+    }
+    .people-stepper button:hover:not(:disabled) {
+      background: var(--olive);
+      border-color: var(--olive-dark);
+      color: var(--card);
+    }
+    .people-stepper button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .people-count {
+      min-width: 2.4em;
+      text-align: center;
+      font-weight: 700;
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+    }
+    .people-block.is-locked .people-stepper,
+    .people-stepper.is-disabled {
+      background: var(--tint);
+      color: var(--muted);
+    }
 
     .note-field { margin-top: 22px; padding-top: 18px; border-top: 1px dotted var(--leader); }
     .note-field label {
@@ -554,6 +608,7 @@ layout: none
       font-size: 22px;
     }
     .receipt-disclaimer,
+    .receipt-artwork-note,
     .receipt-credit,
     .receipt-storage-notice {
       margin: 8px 0 0;
@@ -561,6 +616,10 @@ layout: none
       font-size: 14px;
       line-height: 1.6;
       overflow-wrap: anywhere;
+    }
+    .receipt-artwork-note {
+      color: var(--ink);
+      font-weight: 600;
     }
     .receipt-credit {
       color: var(--tomato);
@@ -688,6 +747,11 @@ layout: none
       .choice-row { flex-wrap: wrap; }
       .choice-leader { display: none; }
       .choice-price { margin-left: auto; }
+      .people-stepper { margin-left: 0; }
+      .people-stepper button {
+        min-width: 44px;
+        min-height: 44px;
+      }
       .receipt-actions .pill,
       .receipt-contact-actions .pill {
         min-height: 42px;
@@ -749,6 +813,7 @@ layout: none
       <div class="eyebrow">{% if menu_page.page_eyebrow %}{{ menu_page.page_eyebrow }}{% else %}05 / Quote{% endif %}</div>
       <h1>{% if menu_page.page_title %}{{ menu_page.page_title }}{% else %}委託估價單{% endif %}</h1>
       <p>{% if menu_page.page_note %}{{ menu_page.page_note }}{% else %}勾選品項後會即時列出預估明細。實際金額以討論確認為準。{% endif %}</p>
+      <p class="quote-artwork-note">{% if menu_page.single_artwork_note %}{{ menu_page.single_artwork_note }}{% else %}每張試算單為單張作品估價；同品項多張或多組需求請直接私訊討論。{% endif %}</p>
     </section>
 
     <div class="quote-layout">
@@ -826,11 +891,52 @@ layout: none
                 name="people"
                 value="{{ item.id }}"
                 data-name="{{ item.name | escape }}"
-                data-multiplier="{{ item.multiplier }}"
+                data-multiplier="{% if item.custom_count %}{{ item.min_count | default: 3 }}{% else %}{{ item.multiplier }}{% endif %}"
+                {% if item.custom_count %}data-custom-count="true" data-min-count="{{ item.min_count | default: 3 }}" data-max-count="{{ item.max_count | default: 10 }}"{% endif %}
                 data-open="{% if item.open %}true{% else %}false{% endif %}"
                 data-returning-only="{% if item.returning_only %}true{% else %}false{% endif %}"
                 {% if item.open != true or item.returning_only %}disabled{% endif %}
                 {% if item.open and first_people %}{% unless item.returning_only %}checked{% assign first_people = false %}{% endunless %}{% endif %}
+              >
+              <span class="choice-body">
+                <span class="choice-row">
+                  <span class="choice-name">{{ item.name }}</span>
+                  <span class="choice-leader" aria-hidden="true"></span>
+                  <span class="choice-price" data-price-label></span>
+                </span>
+                {% if item.note %}<span class="choice-note">{{ item.note }}</span>{% endif %}
+              </span>
+              {% if item.open != true %}<span class="closed-badge">暫不開放</span>{% elsif item.returning_only %}<span class="closed-badge returning-badge">僅限曾委託過</span>{% endif %}
+            </label>
+            {% if item.custom_count %}
+            <div class="people-stepper" id="peopleStepper" data-min-count="{{ item.min_count | default: 3 }}" data-max-count="{{ item.max_count | default: 10 }}">
+              <span class="people-stepper-label">確切人數</span>
+              <button type="button" id="peopleMinus" aria-label="減少人數">−</button>
+              <span class="people-count" id="peopleCountValue" aria-live="polite">{{ item.min_count | default: 3 }}</span>
+              <button type="button" id="peoplePlus" aria-label="增加人數">＋</button>
+            </div>
+            {% endif %}
+            {% endfor %}
+          </fieldset>
+        </div>
+
+        <div class="block">
+          <div class="block-head"><h2>委託性質／授權用途</h2><span>單選</span></div>
+          <fieldset class="choice-list">
+            <legend>委託性質／授權用途</legend>
+            {% assign first_usage = true %}
+            {% for item in menu_page.usage_items %}
+            <label class="choice{% if item.open != true %} is-closed{% elsif item.returning_only %} is-closed is-returning-locked{% endif %}">
+              <input
+                type="radio"
+                name="usage"
+                value="{{ item.id }}"
+                data-name="{{ item.name | escape }}"
+                data-multiplier="{{ item.multiplier }}"
+                data-open="{% if item.open %}true{% else %}false{% endif %}"
+                data-returning-only="{% if item.returning_only %}true{% else %}false{% endif %}"
+                {% if item.open != true or item.returning_only %}disabled{% endif %}
+                {% if item.open and first_usage %}{% unless item.returning_only %}checked{% assign first_usage = false %}{% endunless %}{% endif %}
               >
               <span class="choice-body">
                 <span class="choice-row">
@@ -929,6 +1035,7 @@ layout: none
         <div id="receiptSurcharges"></div>
         <div class="receipt-total-row"><strong>預估總價</strong><span class="receipt-total tabular" id="receiptTotal">—</span></div>
         <p class="receipt-disclaimer">此為預估報價，實際金額以討論確認為準</p>
+        <p class="receipt-artwork-note" id="receiptArtworkNote">{% if menu_page.single_artwork_note %}{{ menu_page.single_artwork_note }}{% else %}每張試算單為單張作品估價；同品項多張或多組需求請直接私訊討論。{% endif %}</p>
         <p class="receipt-credit">IG/Threads: @risppf666</p>
         <p class="receipt-storage-notice">此為價格試算單，內容不會儲存在網站，請拿試算單找我討論詳細的委託內容</p>
         <div class="receipt-actions">
@@ -995,11 +1102,65 @@ layout: none
     return Array.from(document.querySelectorAll('input[name="addon"]:checked'));
   }
 
+  function customPeopleInput() {
+    return document.querySelector('input[name="people"][data-custom-count="true"]');
+  }
+
+  function customPeopleBounds() {
+    const input = customPeopleInput();
+    const stepper = document.getElementById('peopleStepper');
+    const min = Number((input && input.dataset.minCount) || (stepper && stepper.dataset.minCount) || 3);
+    const max = Number((input && input.dataset.maxCount) || (stepper && stepper.dataset.maxCount) || 10);
+    return { min, max };
+  }
+
+  function customPeopleCount() {
+    const { min, max } = customPeopleBounds();
+    const valueEl = document.getElementById('peopleCountValue');
+    const raw = valueEl ? Number(valueEl.textContent) : min;
+    return Math.min(max, Math.max(min, Number.isFinite(raw) ? raw : min));
+  }
+
+  function setCustomPeopleCount(next) {
+    const { min, max } = customPeopleBounds();
+    const count = Math.min(max, Math.max(min, next));
+    const valueEl = document.getElementById('peopleCountValue');
+    if (valueEl) valueEl.textContent = String(count);
+    const input = customPeopleInput();
+    if (input) input.dataset.multiplier = String(count);
+    return count;
+  }
+
+  function peopleMultiplier() {
+    const people = selected('people');
+    if (!people) return 1;
+    if (people.dataset.customCount === 'true') return customPeopleCount();
+    return Number(people.dataset.multiplier);
+  }
+
+  function peopleReceiptLabel() {
+    const people = selected('people');
+    if (!people) return '人數：單人（×1）';
+    if (people.dataset.customCount === 'true') {
+      const count = customPeopleCount();
+      return `人數：${count} 人（×${count}）`;
+    }
+    return `人數：${people.dataset.name}（×${people.dataset.multiplier}）`;
+  }
+
+  function singleArtworkNote() {
+    const el = document.getElementById('receiptArtworkNote');
+    const text = el ? el.textContent.trim() : '';
+    return text || '每張試算單為單張作品估價；同品項多張或多組需求請直接私訊討論。';
+  }
+
   function fillPriceLabels() {
     document.querySelectorAll('.choice input').forEach((input) => {
       const label = input.closest('.choice').querySelector('[data-price-label]');
       if (!label) return;
-      if (input.dataset.multiplier) {
+      if (input.dataset.customCount === 'true') {
+        label.textContent = `×${customPeopleCount()}`;
+      } else if (input.dataset.multiplier) {
         const m = Number(input.dataset.multiplier);
         label.textContent = m === 1 ? '×1' : `×${m}`;
       } else if (input.dataset.percentage) {
@@ -1073,6 +1234,11 @@ layout: none
       const fallback = firstOpenNonReturning('base');
       if (fallback) fallback.checked = true;
     }
+    const usage = selected('usage');
+    if (!usage || usage.disabled) {
+      const fallback = firstOpenNonReturning('usage');
+      if (fallback) fallback.checked = true;
+    }
   }
 
   function syncPeopleLock() {
@@ -1087,7 +1253,7 @@ layout: none
       input.disabled = !allowed || closed;
     });
     if (!allowed) {
-      const one = Array.from(fieldset.querySelectorAll('input')).find((el) => Number(el.dataset.multiplier) === 1 && !el.closest('.choice').classList.contains('is-closed'));
+      const one = Array.from(fieldset.querySelectorAll('input')).find((el) => el.dataset.customCount !== 'true' && Number(el.dataset.multiplier) === 1 && !el.closest('.choice').classList.contains('is-closed'));
       if (one) one.checked = true;
     } else {
       const people = selected('people');
@@ -1096,11 +1262,52 @@ layout: none
         if (fallback) fallback.checked = true;
       }
     }
+    syncPeopleStepper();
+  }
+
+  function syncPeopleStepper() {
+    const stepper = document.getElementById('peopleStepper');
+    const minus = document.getElementById('peopleMinus');
+    const plus = document.getElementById('peoplePlus');
+    if (!stepper || !minus || !plus) return;
+    const input = customPeopleInput();
+    const allowed = peopleAllowed();
+    const customOpen = !!(input && choiceIsOpen(input) && !returningLocked(input) && !input.closest('.choice').classList.contains('is-closed'));
+    const enabled = allowed && customOpen;
+    const count = customPeopleCount();
+    const { min, max } = customPeopleBounds();
+    stepper.classList.toggle('is-disabled', !enabled);
+    minus.disabled = !enabled || (input && input.checked && count <= min);
+    plus.disabled = !enabled || (input && input.checked && count >= max);
+    if (!enabled) {
+      minus.disabled = true;
+      plus.disabled = true;
+    }
+  }
+
+  function selectCustomPeople() {
+    const input = customPeopleInput();
+    if (!input || input.disabled || !peopleAllowed()) return false;
+    input.checked = true;
+    return true;
+  }
+
+  function stepPeople(delta) {
+    if (!peopleAllowed()) return;
+    const input = customPeopleInput();
+    if (!input || input.disabled) return;
+    const already = input.checked;
+    if (!selectCustomPeople()) return;
+    if (already) setCustomPeopleCount(customPeopleCount() + delta);
+    else setCustomPeopleCount(customPeopleCount());
+    fillPriceLabels();
+    renderReceipt();
   }
 
   function quoteState() {
     const base = selected('base');
     const people = selected('people');
+    const usage = selected('usage');
     const background = selected('background');
     const addons = selectedAddons();
     const nickname = document.getElementById('clientNickname').value.trim();
@@ -1108,9 +1315,14 @@ layout: none
     if (!base) return null;
 
     const allowPeople = base.dataset.allowPeople === 'true';
-    const multiplier = allowPeople && people ? Number(people.dataset.multiplier) : 1;
-    const baseMin = Number(base.dataset.price) * multiplier;
-    const baseMax = (base.dataset.priceMax != null ? Number(base.dataset.priceMax) : Number(base.dataset.price)) * multiplier;
+    const peopleMult = allowPeople && people ? peopleMultiplier() : 1;
+    const rawBaseMin = Number(base.dataset.price);
+    const rawBaseMax = base.dataset.priceMax != null ? Number(base.dataset.priceMax) : rawBaseMin;
+    const baseWithPeopleMin = Math.round(rawBaseMin * peopleMult);
+    const baseWithPeopleMax = Math.round(rawBaseMax * peopleMult);
+    const usageMultiplier = usage ? Number(usage.dataset.multiplier) : 1;
+    const licensedBaseMin = Math.round(baseWithPeopleMin * usageMultiplier);
+    const licensedBaseMax = Math.round(baseWithPeopleMax * usageMultiplier);
     const bgMin = background ? Number(background.dataset.price || 0) : 0;
     const bgMax = background && background.dataset.priceMax != null ? Number(background.dataset.priceMax) : bgMin;
     let extraMin = 0;
@@ -1127,14 +1339,14 @@ layout: none
 
     lines.push({
       label: `主品項：${base.dataset.name}`,
-      min: baseMin,
-      max: baseMax,
+      min: baseWithPeopleMin,
+      max: baseWithPeopleMax,
       starting: base.dataset.starting === 'true'
     });
 
     if (allowPeople && people) {
       lines.push({
-        label: `人數：${people.dataset.name}（×${people.dataset.multiplier}）`,
+        label: peopleReceiptLabel(),
         min: null,
         max: null,
         noteOnly: true
@@ -1146,6 +1358,25 @@ layout: none
         max: null,
         noteOnly: true
       });
+    }
+
+    if (usage) {
+      if (usageMultiplier === 1) {
+        lines.push({
+          label: `委託性質：${usage.dataset.name}（×1）`,
+          min: null,
+          max: null,
+          noteOnly: true
+        });
+      } else {
+        lines.push({
+          label: `委託性質：${usage.dataset.name}（×${usageMultiplier}，套用於基本委託費）`,
+          min: licensedBaseMin - baseWithPeopleMin,
+          max: licensedBaseMax - baseWithPeopleMax,
+          starting: false,
+          added: true
+        });
+      }
     }
 
     if (background) {
@@ -1170,8 +1401,8 @@ layout: none
       });
     });
 
-    const subMin = baseMin + bgMin + extraMin;
-    const subMax = baseMax + bgMax + extraMax;
+    const subMin = licensedBaseMin + bgMin + extraMin;
+    const subMax = licensedBaseMax + bgMax + extraMax;
     const surcharges = [];
     let surchargeMin = 0;
     let surchargeMax = 0;
@@ -1239,7 +1470,9 @@ layout: none
       if (!line.noteOnly) {
         const price = document.createElement('span');
         price.className = 'receipt-price tabular';
-        price.textContent = money(line.min, line.max === line.min ? null : line.max, line.starting);
+        price.textContent = line.added
+          ? surchargeMoney(line.min, line.max)
+          : money(line.min, line.max === line.min ? null : line.max, line.starting);
         li.appendChild(price);
       }
       list.appendChild(li);
@@ -1298,6 +1531,7 @@ layout: none
     rows.push('');
     state.lines.forEach((line) => {
       if (line.noteOnly) rows.push(line.label);
+      else if (line.added) rows.push(`${line.label}    ${surchargeMoney(line.min, line.max)}`);
       else rows.push(`${line.label}    ${money(line.min, line.max === line.min ? null : line.max, line.starting)}`);
     });
     rows.push('');
@@ -1308,6 +1542,7 @@ layout: none
     rows.push(`預估總價：${rangeMoney(state.totalMin, state.totalMax, state.starting)}`);
     rows.push('');
     rows.push('此為預估報價，實際金額以討論確認為準');
+    rows.push(singleArtworkNote());
     rows.push('IG/Threads: @risppf666');
     rows.push('此為價格試算單，內容不會儲存在網站，請拿試算單找我討論詳細的委託內容');
     return rows.join('\n');
@@ -1364,18 +1599,38 @@ layout: none
       pushWrapped(state.note, '400 20px "Noto Sans TC", sans-serif', '#2A211B', 20, 8);
     }
     blocks.push({ rule: true, gap: 22 });
+    const pushPricedLine = (text, price, font, color, size, gap) => {
+      ctx.font = font;
+      const priceWidth = price ? ctx.measureText(price).width : 0;
+      const labelWidth = price ? Math.max(120, contentWidth - priceWidth - 28) : contentWidth;
+      wrapText(ctx, text, labelWidth).forEach((line, i) => {
+        blocks.push({
+          text: line,
+          price: i === 0 ? price : '',
+          font,
+          color,
+          size,
+          gap: i === 0 ? gap : 8,
+          leader: Boolean(price) && i === 0
+        });
+      });
+    };
     state.lines.forEach((line) => {
-      const price = line.noteOnly ? '' : money(line.min, line.max === line.min ? null : line.max, line.starting);
-      blocks.push({ text: line.label, price, font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: !line.noteOnly });
+      const price = line.noteOnly
+        ? ''
+        : (line.added ? surchargeMoney(line.min, line.max) : money(line.min, line.max === line.min ? null : line.max, line.starting));
+      if (line.noteOnly) pushWrapped(line.label, '500 22px "Noto Sans TC", sans-serif', '#2A211B', 22, 16);
+      else pushPricedLine(line.label, price, '500 22px "Noto Sans TC", sans-serif', '#2A211B', 22, 16);
     });
     blocks.push({ rule: true, gap: 22 });
-    blocks.push({ text: '小計', price: rangeMoney(state.subMin, state.subMax, state.starting), font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: true });
+    pushPricedLine('小計', rangeMoney(state.subMin, state.subMax, state.starting), '500 22px "Noto Sans TC", sans-serif', '#2A211B', 22, 16);
     state.surcharges.forEach((surcharge) => {
-      blocks.push({ text: surcharge.label, price: surchargeMoney(surcharge.min, surcharge.max), font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: true });
+      pushPricedLine(surcharge.label, surchargeMoney(surcharge.min, surcharge.max), '500 22px "Noto Sans TC", sans-serif', '#2A211B', 22, 16);
     });
-    blocks.push({ text: '預估總價', price: rangeMoney(state.totalMin, state.totalMax, state.starting), font: '700 30px "Noto Serif TC", serif', color: '#7A1F2B', size: 30, gap: 22, leader: true });
+    pushPricedLine('預估總價', rangeMoney(state.totalMin, state.totalMax, state.starting), '700 30px "Noto Serif TC", serif', '#7A1F2B', 30, 22);
     blocks.push({ rule: true, gap: 22 });
     pushWrapped('此為預估報價，實際金額以討論確認為準', '400 18px "Noto Sans TC", sans-serif', '#5A4B3C', 18, 18);
+    pushWrapped(singleArtworkNote(), '600 18px "Noto Sans TC", sans-serif', '#2A211B', 18, 10);
     blocks.push({ text: 'IG/Threads: @risppf666', font: '600 20px "Noto Sans TC", sans-serif', color: '#B83A28', size: 20, gap: 14 });
     pushWrapped('此為價格試算單，內容不會儲存在網站，請拿試算單找我討論詳細的委託內容', '400 18px "Noto Sans TC", sans-serif', '#5A4B3C', 18, 12);
 
@@ -1484,6 +1739,10 @@ layout: none
   document.getElementById('saveQuoteBtn').addEventListener('click', saveQuoteImage);
   document.getElementById('copyQuoteBtn').addEventListener('click', copyQuote);
   document.getElementById('copyEmail').addEventListener('click', copyEmail);
+  const peopleMinus = document.getElementById('peopleMinus');
+  const peoplePlus = document.getElementById('peoplePlus');
+  if (peopleMinus) peopleMinus.addEventListener('click', () => stepPeople(-1));
+  if (peoplePlus) peoplePlus.addEventListener('click', () => stepPeople(1));
   renderReceipt();
 </script>
 </body>
