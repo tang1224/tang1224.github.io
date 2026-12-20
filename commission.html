@@ -639,6 +639,118 @@ layout: none
       font-weight: 600;
     }
     .copy-status:empty { display: none; }
+
+    body.quote-preview-open { overflow: hidden; }
+
+    .quote-preview-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+    }
+    .quote-preview-modal[hidden] { display: none; }
+    .quote-preview-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(42, 33, 27, 0.38);
+    }
+    .quote-preview-dialog {
+      position: relative;
+      z-index: 1;
+      width: min(560px, 100%);
+      max-height: min(92vh, 920px);
+      overflow: auto;
+      overscroll-behavior: contain;
+      background: var(--card);
+      color: var(--ink);
+      border: 2px solid var(--tomato);
+      border-radius: 0;
+      box-shadow:
+        inset 0 0 0 5px var(--card),
+        inset 0 0 0 6px var(--tomato);
+      padding: 22px 20px 20px;
+    }
+    .quote-preview-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 0 0 10px;
+    }
+    .quote-preview-head h2 {
+      font-family: var(--serif);
+      font-weight: 600;
+      font-style: normal;
+      font-size: 24px;
+      letter-spacing: 0.04em;
+      line-height: 1.35;
+      margin: 0;
+      color: var(--ink);
+    }
+    .quote-preview-close {
+      flex: none;
+      min-height: 40px;
+      min-width: 40px;
+      padding: 8px 12px;
+      border: 1px solid var(--olive);
+      border-radius: 0;
+      background: transparent;
+      color: var(--olive-dark);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    .quote-preview-close:hover {
+      background: var(--olive);
+      border-color: var(--olive-dark);
+      color: var(--card);
+    }
+    .quote-preview-hint {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.7;
+    }
+    .quote-preview-frame {
+      margin: 0 0 16px;
+      padding: 8px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 0;
+    }
+    #quotePreviewImg {
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--line);
+      border-radius: 0;
+      background: var(--card);
+      -webkit-touch-callout: default;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .quote-preview-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .quote-preview-actions .pill {
+      min-height: 42px;
+    }
+    .quote-preview-status {
+      min-height: 0;
+      margin: 10px 0 0;
+      color: var(--olive-dark);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .quote-preview-status:empty { display: none; }
+    .quote-preview-status.is-error { color: var(--chianti); }
     .receipt-contact {
       margin-top: 12px;
       padding-top: 12px;
@@ -753,10 +865,19 @@ layout: none
         min-height: 44px;
       }
       .receipt-actions .pill,
-      .receipt-contact-actions .pill {
+      .receipt-contact-actions .pill,
+      .quote-preview-actions .pill {
         min-height: 42px;
         padding: 8px 12px;
       }
+      .quote-preview-modal { padding: 12px 10px; }
+      .quote-preview-dialog {
+        width: 100%;
+        max-height: calc(100vh - 20px);
+        padding: 16px 12px 16px;
+      }
+      .quote-preview-head h2 { font-size: 20px; }
+      .quote-preview-actions .pill { flex: 1 1 auto; }
       footer { padding-bottom: 32px; }
     }
 
@@ -1069,6 +1190,32 @@ layout: none
     </footer>
   </div>
 </main>
+
+<div id="quotePreviewModal" class="quote-preview-modal" hidden>
+  <div class="quote-preview-backdrop" data-quote-preview-dismiss></div>
+  <div
+    class="quote-preview-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="quotePreviewTitle"
+    tabindex="-1"
+  >
+    <div class="quote-preview-head">
+      <h2 id="quotePreviewTitle">報價單圖片預覽</h2>
+      <button class="quote-preview-close" type="button" id="closeQuotePreviewBtn" aria-label="關閉預覽">✕ 關閉</button>
+    </div>
+    <p class="quote-preview-hint">手機可直接長按圖片儲存到相簿，或使用下方按鈕分享／下載。</p>
+    <div class="quote-preview-frame">
+      <img id="quotePreviewImg" alt="委託估價單圖片">
+    </div>
+    <div class="quote-preview-actions">
+      <button class="pill" type="button" id="shareQuoteImgBtn" hidden>分享／存到相簿</button>
+      <a class="pill secondary" id="downloadQuoteImgBtn" download="rispapafu-quote.png">下載 PNG</a>
+      <button class="pill secondary" type="button" id="dismissQuotePreviewBtn">關閉</button>
+    </div>
+    <p class="quote-preview-status" id="quotePreviewStatus" aria-live="polite"></p>
+  </div>
+</div>
 
 <script>
   const items = document.querySelectorAll('.nav-item');
@@ -1689,14 +1836,155 @@ layout: none
     return canvas;
   }
 
+  const QUOTE_BLOB_REVOKE_MS = 60000;
+  let quotePreviewBlobUrl = '';
+  let quotePreviewFile = null;
+  let quotePreviewLastFocus = null;
+
+  function dataUrlToPngBlob(dataUrl) {
+    const comma = dataUrl.indexOf(',');
+    const header = comma >= 0 ? dataUrl.slice(0, comma) : '';
+    const payload = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+    const mimeMatch = header.match(/data:(.*?);/);
+    const mime = (mimeMatch && mimeMatch[1]) || 'image/png';
+    const binary = atob(payload);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+
+  function canvasToPngBlob(canvas) {
+    return new Promise((resolve, reject) => {
+      const fallback = () => {
+        try {
+          resolve(dataUrlToPngBlob(canvas.toDataURL('image/png')));
+        } catch (err) {
+          reject(err);
+        }
+      };
+      if (typeof canvas.toBlob !== 'function') {
+        fallback();
+        return;
+      }
+      try {
+        canvas.toBlob((blob) => {
+          if (blob) resolve(blob);
+          else fallback();
+        }, 'image/png');
+      } catch (err) {
+        fallback();
+      }
+    });
+  }
+
+  function scheduleRevokeBlobUrl(url) {
+    if (!url) return;
+    window.setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, QUOTE_BLOB_REVOKE_MS);
+  }
+
+  function isMobileOrTouchDevice() {
+    return /iPad|iPhone|iPod|Android/i.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function canShareQuoteFile(file) {
+    return !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+  }
+
+  function setQuotePreviewStatus(message, isError) {
+    const status = document.getElementById('quotePreviewStatus');
+    if (!status) return;
+    status.textContent = message || '';
+    status.classList.toggle('is-error', Boolean(isError && message));
+  }
+
+  function quotePreviewFocusable() {
+    const dialog = document.querySelector('#quotePreviewModal .quote-preview-dialog');
+    if (!dialog) return [];
+    return Array.from(dialog.querySelectorAll('button, a[href], [tabindex]:not([tabindex="-1"])'))
+      .filter((el) => !el.hidden && el.getAttribute('aria-hidden') !== 'true');
+  }
+
+  function openQuotePreviewModal() {
+    const modal = document.getElementById('quotePreviewModal');
+    const closeBtn = document.getElementById('closeQuotePreviewBtn');
+    quotePreviewLastFocus = document.getElementById('saveQuoteBtn');
+    modal.hidden = false;
+    document.body.classList.add('quote-preview-open');
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function closeQuotePreviewModal() {
+    const modal = document.getElementById('quotePreviewModal');
+    if (!modal || modal.hidden) return;
+    modal.hidden = true;
+    document.body.classList.remove('quote-preview-open');
+    setQuotePreviewStatus('');
+    if (quotePreviewBlobUrl) {
+      scheduleRevokeBlobUrl(quotePreviewBlobUrl);
+      quotePreviewBlobUrl = '';
+    }
+    const restore = quotePreviewLastFocus || document.getElementById('saveQuoteBtn');
+    if (restore && typeof restore.focus === 'function') restore.focus();
+  }
+
+  function populateQuotePreview(blob) {
+    const img = document.getElementById('quotePreviewImg');
+    const download = document.getElementById('downloadQuoteImgBtn');
+    const shareBtn = document.getElementById('shareQuoteImgBtn');
+    const previousUrl = quotePreviewBlobUrl;
+    const blobUrl = URL.createObjectURL(blob);
+    const file = new File([blob], 'rispapafu-quote.png', { type: 'image/png' });
+    quotePreviewBlobUrl = blobUrl;
+    quotePreviewFile = file;
+    img.src = blobUrl;
+    download.href = blobUrl;
+    download.setAttribute('download', 'rispapafu-quote.png');
+    if (previousUrl && previousUrl !== blobUrl) scheduleRevokeBlobUrl(previousUrl);
+    const shareOk = canShareQuoteFile(file);
+    shareBtn.hidden = !shareOk;
+    setQuotePreviewStatus('');
+    return blobUrl;
+  }
+
+  async function shareQuoteImage() {
+    if (!canShareQuoteFile(quotePreviewFile)) {
+      setQuotePreviewStatus('此瀏覽器無法直接分享圖片，請改用長按儲存或下載 PNG。', true);
+      return;
+    }
+    try {
+      await navigator.share({ files: [quotePreviewFile], title: 'RISPAPAFU 委託估價單' });
+      setQuotePreviewStatus('已開啟分享選單，可存到相簿或傳給自己。');
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      setQuotePreviewStatus('分享沒有完成，請改用長按圖片或下載 PNG。', true);
+    }
+  }
+
   async function saveQuoteImage() {
     const state = quoteState();
-    if (!state) return;
-    const canvas = await drawQuoteCard(state);
-    const link = document.createElement('a');
-    link.download = 'rispapafu-quote.png';
-    link.href = canvas.toDataURL('image/png');
-    link.click();
+    const saveBtn = document.getElementById('saveQuoteBtn');
+    const pageStatus = document.getElementById('copyStatus');
+    if (!state) {
+      if (pageStatus) pageStatus.textContent = '請先選擇主品項。';
+      return;
+    }
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const canvas = await drawQuoteCard(state);
+      const blob = await canvasToPngBlob(canvas);
+      populateQuotePreview(blob);
+      openQuotePreviewModal();
+      if (!isMobileOrTouchDevice()) {
+        document.getElementById('downloadQuoteImgBtn').click();
+      }
+    } catch (err) {
+      if (pageStatus) pageStatus.textContent = '無法產生報價單圖片，請稍後再試。';
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
   }
 
   async function copyQuote() {
@@ -1739,6 +2027,35 @@ layout: none
   document.getElementById('saveQuoteBtn').addEventListener('click', saveQuoteImage);
   document.getElementById('copyQuoteBtn').addEventListener('click', copyQuote);
   document.getElementById('copyEmail').addEventListener('click', copyEmail);
+  document.getElementById('shareQuoteImgBtn').addEventListener('click', shareQuoteImage);
+  document.getElementById('closeQuotePreviewBtn').addEventListener('click', closeQuotePreviewModal);
+  document.getElementById('dismissQuotePreviewBtn').addEventListener('click', closeQuotePreviewModal);
+  document.getElementById('quotePreviewModal').addEventListener('click', (event) => {
+    if (event.target && event.target.hasAttribute('data-quote-preview-dismiss')) {
+      closeQuotePreviewModal();
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    const modal = document.getElementById('quotePreviewModal');
+    if (!modal || modal.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeQuotePreviewModal();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = quotePreviewFocusable();
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   const peopleMinus = document.getElementById('peopleMinus');
   const peoplePlus = document.getElementById('peoplePlus');
   if (peopleMinus) peopleMinus.addEventListener('click', () => stepPeople(-1));
