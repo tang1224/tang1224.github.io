@@ -1321,8 +1321,6 @@ layout: none
     const baseWithPeopleMin = Math.round(rawBaseMin * peopleMult);
     const baseWithPeopleMax = Math.round(rawBaseMax * peopleMult);
     const usageMultiplier = usage ? Number(usage.dataset.multiplier) : 1;
-    const licensedBaseMin = Math.round(baseWithPeopleMin * usageMultiplier);
-    const licensedBaseMax = Math.round(baseWithPeopleMax * usageMultiplier);
     const bgMin = background ? Number(background.dataset.price || 0) : 0;
     const bgMax = background && background.dataset.priceMax != null ? Number(background.dataset.priceMax) : bgMin;
     let extraMin = 0;
@@ -1360,25 +1358,6 @@ layout: none
       });
     }
 
-    if (usage) {
-      if (usageMultiplier === 1) {
-        lines.push({
-          label: `委託性質：${usage.dataset.name}（×1）`,
-          min: null,
-          max: null,
-          noteOnly: true
-        });
-      } else {
-        lines.push({
-          label: `委託性質：${usage.dataset.name}（×${usageMultiplier}，套用於基本委託費）`,
-          min: licensedBaseMin - baseWithPeopleMin,
-          max: licensedBaseMax - baseWithPeopleMax,
-          starting: false,
-          added: true
-        });
-      }
-    }
-
     if (background) {
       lines.push({
         label: `背景：${background.dataset.name}`,
@@ -1401,8 +1380,29 @@ layout: none
       });
     });
 
-    const subMin = licensedBaseMin + bgMin + extraMin;
-    const subMax = licensedBaseMax + bgMax + extraMax;
+    const artworkBaseMin = baseWithPeopleMin + bgMin + extraMin;
+    const artworkBaseMax = baseWithPeopleMax + bgMax + extraMax;
+    const subMin = Math.round(artworkBaseMin * usageMultiplier);
+    const subMax = Math.round(artworkBaseMax * usageMultiplier);
+
+    if (usage) {
+      if (usageMultiplier === 1) {
+        lines.push({
+          label: `委託性質：${usage.dataset.name}（×1）`,
+          min: null,
+          max: null,
+          noteOnly: true
+        });
+      } else {
+        lines.push({
+          label: `委託性質：${usage.dataset.name}（×${usageMultiplier}，套用於整張圖小計）`,
+          min: subMin - artworkBaseMin,
+          max: subMax - artworkBaseMax,
+          starting,
+          added: true
+        });
+      }
+    }
     const surcharges = [];
     let surchargeMin = 0;
     let surchargeMax = 0;
