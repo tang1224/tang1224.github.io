@@ -279,9 +279,11 @@ layout: none
     }
     .menu-sheet { padding: 22px 20px 24px; }
     .receipt-card {
-      padding: 22px 20px 20px;
+      padding: 18px 16px 16px;
       position: sticky;
       top: 92px;
+      max-height: calc(100vh - 108px);
+      overflow-y: auto;
     }
     .notes-sheet {
       padding: 18px 18px 16px;
@@ -417,6 +419,31 @@ layout: none
     .choice.is-closed .choice-name,
     .choice.is-closed .choice-price { color: var(--muted); font-weight: 600; }
     .choice.is-closed input { cursor: not-allowed; }
+    .choice.is-returning-locked { cursor: not-allowed; }
+
+    .email-copy {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+    .email-copy > span {
+      display: inline;
+      font-family: var(--sans);
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.5;
+      color: var(--ink);
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 0;
+      margin: 0;
+      box-shadow: none;
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
 
     .people-hint {
       margin: 0 0 12px;
@@ -482,7 +509,7 @@ layout: none
       justify-content: space-between;
       align-items: baseline;
       gap: 12px;
-      padding: 8px 0;
+      padding: 6px 0;
       border-bottom: 1px dotted var(--leader);
       font-size: 16px;
     }
@@ -506,6 +533,7 @@ layout: none
       margin-top: 10px;
       font-size: 16px;
     }
+    .receipt-surcharge[hidden] { display: none; }
     .receipt-total-row {
       display: flex;
       justify-content: space-between;
@@ -528,10 +556,10 @@ layout: none
     .receipt-disclaimer,
     .receipt-credit,
     .receipt-storage-notice {
-      margin: 12px 0 0;
+      margin: 8px 0 0;
       color: var(--muted);
-      font-size: 16px;
-      line-height: 1.65;
+      font-size: 14px;
+      line-height: 1.6;
       overflow-wrap: anywhere;
     }
     .receipt-credit {
@@ -542,14 +570,36 @@ layout: none
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 16px;
+      margin-top: 12px;
     }
     .copy-status {
-      min-height: 1.5em;
-      margin: 10px 0 0;
+      min-height: 0;
+      margin: 8px 0 0;
       color: var(--olive-dark);
       font-size: 14px;
       font-weight: 600;
+    }
+    .copy-status:empty { display: none; }
+    .receipt-contact {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dotted var(--leader);
+    }
+    .receipt-contact-label {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .receipt-contact-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      align-items: center;
+    }
+    .receipt-contact .copy-status {
+      min-height: 0;
+      margin-top: 8px;
     }
 
     .notes-sheet h3 {
@@ -612,7 +662,11 @@ layout: none
       nav { gap: 5px; }
       .nav-button { padding: 8px 10px; font-size: 13px; }
       .quote-layout { grid-template-columns: 1fr; }
-      .receipt-card { position: static; }
+      .receipt-card {
+        position: static;
+        max-height: none;
+        overflow: visible;
+      }
     }
 
     @media (max-width: 640px) {
@@ -634,6 +688,11 @@ layout: none
       .choice-row { flex-wrap: wrap; }
       .choice-leader { display: none; }
       .choice-price { margin-left: auto; }
+      .receipt-actions .pill,
+      .receipt-contact-actions .pill {
+        min-height: 42px;
+        padding: 8px 12px;
+      }
       footer { padding-bottom: 32px; }
     }
 
@@ -695,12 +754,37 @@ layout: none
     <div class="quote-layout">
       <form class="menu-sheet" id="quoteForm" novalidate>
         <div class="block">
+          <div class="block-head"><h2>委託經驗</h2><span>單選</span></div>
+          <fieldset class="choice-list">
+            <legend>委託經驗</legend>
+            <label class="choice">
+              <input type="radio" name="experience" value="first" data-name="首次委託" checked>
+              <span class="choice-body">
+                <span class="choice-row">
+                  <span class="choice-name">首次委託</span>
+                </span>
+                <span class="choice-note">首次合作暫不開放完整場景背景</span>
+              </span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="experience" value="returning" data-name="曾委託過">
+              <span class="choice-body">
+                <span class="choice-row">
+                  <span class="choice-name">曾委託過</span>
+                </span>
+                <span class="choice-note">曾合作過的委託人可選購完整場景背景</span>
+              </span>
+            </label>
+          </fieldset>
+        </div>
+
+        <div class="block">
           <div class="block-head"><h2>主品項</h2><span>單選</span></div>
           <fieldset class="choice-list">
             <legend>主品項</legend>
             {% assign first_base = true %}
             {% for item in menu_page.base_items %}
-            <label class="choice{% unless item.open %} is-closed{% endunless %}">
+            <label class="choice{% if item.open != true %} is-closed{% elsif item.returning_only %} is-closed is-returning-locked{% endif %}">
               <input
                 type="radio"
                 name="base"
@@ -710,8 +794,10 @@ layout: none
                 {% if item.price_max %}data-price-max="{{ item.price_max }}"{% endif %}
                 data-allow-people="{% if item.allow_people_multiplier %}true{% else %}false{% endif %}"
                 data-starting="{% if item.is_starting_price %}true{% else %}false{% endif %}"
-                {% unless item.open %}disabled{% endunless %}
-                {% if item.open and first_base %}checked{% assign first_base = false %}{% endif %}
+                data-open="{% if item.open %}true{% else %}false{% endif %}"
+                data-returning-only="{% if item.returning_only %}true{% else %}false{% endif %}"
+                {% if item.open != true or item.returning_only %}disabled{% endif %}
+                {% if item.open and first_base %}{% unless item.returning_only %}checked{% assign first_base = false %}{% endunless %}{% endif %}
               >
               <span class="choice-body">
                 <span class="choice-row">
@@ -721,7 +807,7 @@ layout: none
                 </span>
                 {% if item.note %}<span class="choice-note">{{ item.note }}</span>{% endif %}
               </span>
-              {% unless item.open %}<span class="closed-badge">暫不開放</span>{% endunless %}
+              {% if item.open != true %}<span class="closed-badge">暫不開放</span>{% elsif item.returning_only %}<span class="closed-badge returning-badge">僅限曾委託過</span>{% endif %}
             </label>
             {% endfor %}
           </fieldset>
@@ -734,15 +820,17 @@ layout: none
             <legend>人數</legend>
             {% assign first_people = true %}
             {% for item in menu_page.people_items %}
-            <label class="choice{% unless item.open %} is-closed{% endunless %}">
+            <label class="choice{% if item.open != true %} is-closed{% elsif item.returning_only %} is-closed is-returning-locked{% endif %}">
               <input
                 type="radio"
                 name="people"
                 value="{{ item.id }}"
                 data-name="{{ item.name | escape }}"
                 data-multiplier="{{ item.multiplier }}"
-                {% unless item.open %}disabled{% endunless %}
-                {% if item.open and first_people %}checked{% assign first_people = false %}{% endif %}
+                data-open="{% if item.open %}true{% else %}false{% endif %}"
+                data-returning-only="{% if item.returning_only %}true{% else %}false{% endif %}"
+                {% if item.open != true or item.returning_only %}disabled{% endif %}
+                {% if item.open and first_people %}{% unless item.returning_only %}checked{% assign first_people = false %}{% endunless %}{% endif %}
               >
               <span class="choice-body">
                 <span class="choice-row">
@@ -752,7 +840,7 @@ layout: none
                 </span>
                 {% if item.note %}<span class="choice-note">{{ item.note }}</span>{% endif %}
               </span>
-              {% unless item.open %}<span class="closed-badge">暫不開放</span>{% endunless %}
+              {% if item.open != true %}<span class="closed-badge">暫不開放</span>{% elsif item.returning_only %}<span class="closed-badge returning-badge">僅限曾委託過</span>{% endif %}
             </label>
             {% endfor %}
           </fieldset>
@@ -764,7 +852,7 @@ layout: none
             <legend>背景</legend>
             {% assign first_bg = true %}
             {% for item in menu_page.background_items %}
-            <label class="choice{% unless item.open %} is-closed{% endunless %}">
+            <label class="choice{% if item.open != true %} is-closed{% elsif item.returning_only %} is-closed is-returning-locked{% endif %}">
               <input
                 type="radio"
                 name="background"
@@ -773,8 +861,10 @@ layout: none
                 data-price="{{ item.price }}"
                 {% if item.price_max %}data-price-max="{{ item.price_max }}"{% endif %}
                 data-starting="{% if item.is_starting_price %}true{% else %}false{% endif %}"
-                {% unless item.open %}disabled{% endunless %}
-                {% if item.open and first_bg %}checked{% assign first_bg = false %}{% endif %}
+                data-open="{% if item.open %}true{% else %}false{% endif %}"
+                data-returning-only="{% if item.returning_only %}true{% else %}false{% endif %}"
+                {% if item.open != true or item.returning_only %}disabled{% endif %}
+                {% if item.open and first_bg %}{% unless item.returning_only %}checked{% assign first_bg = false %}{% endunless %}{% endif %}
               >
               <span class="choice-body">
                 <span class="choice-row">
@@ -784,7 +874,7 @@ layout: none
                 </span>
                 {% if item.note %}<span class="choice-note">{{ item.note }}</span>{% endif %}
               </span>
-              {% unless item.open %}<span class="closed-badge">暫不開放</span>{% endunless %}
+              {% if item.open != true %}<span class="closed-badge">暫不開放</span>{% elsif item.returning_only %}<span class="closed-badge returning-badge">僅限曾委託過</span>{% endif %}
             </label>
             {% endfor %}
           </fieldset>
@@ -795,7 +885,7 @@ layout: none
           <fieldset class="choice-list">
             <legend>加購項目</legend>
             {% for item in menu_page.addon_items %}
-            <label class="choice{% unless item.open %} is-closed{% endunless %}">
+            <label class="choice{% if item.open != true %} is-closed{% elsif item.returning_only %} is-closed is-returning-locked{% endif %}">
               <input
                 type="checkbox"
                 name="addon"
@@ -803,7 +893,10 @@ layout: none
                 data-name="{{ item.name | escape }}"
                 {% if item.price %}data-price="{{ item.price }}"{% endif %}
                 {% if item.percentage %}data-percentage="{{ item.percentage }}"{% endif %}
-                {% unless item.open %}disabled{% endunless %}
+                {% if item.percentage_max %}data-percentage-max="{{ item.percentage_max }}"{% endif %}
+                data-open="{% if item.open %}true{% else %}false{% endif %}"
+                data-returning-only="{% if item.returning_only %}true{% else %}false{% endif %}"
+                {% if item.open != true or item.returning_only %}disabled{% endif %}
               >
               <span class="choice-body">
                 <span class="choice-row">
@@ -813,7 +906,7 @@ layout: none
                 </span>
                 {% if item.note %}<span class="choice-note">{{ item.note }}</span>{% endif %}
               </span>
-              {% unless item.open %}<span class="closed-badge">暫不開放</span>{% endunless %}
+              {% if item.open != true %}<span class="closed-badge">暫不開放</span>{% elsif item.returning_only %}<span class="closed-badge returning-badge">僅限曾委託過</span>{% endif %}
             </label>
             {% endfor %}
           </fieldset>
@@ -833,7 +926,7 @@ layout: none
         <p class="receipt-date" id="receiptDate"></p>
         <ul class="receipt-lines" id="receiptLines"></ul>
         <div class="receipt-subtotal"><span>小計</span><span class="receipt-price tabular" id="receiptSubtotal">—</span></div>
-        <div class="receipt-surcharge" id="receiptSurchargeRow" hidden><span>不公開委託 +50%</span><span class="receipt-price tabular" id="receiptSurcharge">—</span></div>
+        <div id="receiptSurcharges"></div>
         <div class="receipt-total-row"><strong>預估總價</strong><span class="receipt-total tabular" id="receiptTotal">—</span></div>
         <p class="receipt-disclaimer">此為預估報價，實際金額以討論確認為準</p>
         <p class="receipt-credit">IG/Threads: @risppf666</p>
@@ -843,6 +936,18 @@ layout: none
           <button class="pill secondary" type="button" id="copyQuoteBtn">複製報價明細</button>
         </div>
         <p class="copy-status" id="copyStatus" aria-live="polite"></p>
+        <div class="receipt-contact">
+          <p class="receipt-contact-label">存好試算單後，可直接透過以下方式聯絡：</p>
+          <div class="receipt-contact-actions">
+            <div class="email-copy">
+              <span>amber220623 ☻ ġmäil.ċőm</span>
+              <button class="pill secondary" type="button" id="copyEmail" aria-label="複製電子信箱">copy↗</button>
+            </div>
+            <a class="pill secondary" href="{% if menu_page.discord_url %}{{ menu_page.discord_url }}{% else %}https://discord.gg/nQNGbgzm{% endif %}" target="_blank" rel="noopener">DC ↗</a>
+            <a class="pill secondary" href="https://www.instagram.com/risppf666" target="_blank" rel="noopener">IG ↗</a>
+          </div>
+          <p class="copy-status" id="emailCopyStatus" aria-live="polite"></p>
+        </div>
       </aside>
     </div>
 
@@ -852,7 +957,7 @@ layout: none
 
     <footer>
       <span>© Rispapafu, all rights reserved</span>
-      <a href="https://www.threads.net/@risppf666" target="_blank" rel="noopener">IG/Threads: @risppf666</a>
+      <a href="https://www.instagram.com/risppf666" target="_blank" rel="noopener">IG/Threads: @risppf666</a>
       <span>٩(๑❛ᴗ❛๑)۶</span>
     </footer>
   </div>
@@ -898,7 +1003,9 @@ layout: none
         const m = Number(input.dataset.multiplier);
         label.textContent = m === 1 ? '×1' : `×${m}`;
       } else if (input.dataset.percentage) {
-        label.textContent = `+${input.dataset.percentage}%`;
+        const pctMin = Number(input.dataset.percentage);
+        const pctMax = input.dataset.percentageMax != null ? Number(input.dataset.percentageMax) : pctMin;
+        label.textContent = pctMax !== pctMin ? `+${pctMin}%～${pctMax}%` : `+${pctMin}%`;
       } else if (input.dataset.price != null) {
         const min = Number(input.dataset.price);
         const max = input.dataset.priceMax != null ? Number(input.dataset.priceMax) : min;
@@ -913,6 +1020,61 @@ layout: none
     return !!(base && base.dataset.allowPeople === 'true');
   }
 
+  function isReturningClient() {
+    const experience = selected('experience');
+    return !!(experience && experience.value === 'returning');
+  }
+
+  function experienceLabel() {
+    const experience = selected('experience');
+    return experience ? experience.dataset.name : '首次委託';
+  }
+
+  function choiceIsOpen(input) {
+    return input.dataset.open !== 'false';
+  }
+
+  function returningLocked(input) {
+    return input.dataset.returningOnly === 'true' && !isReturningClient();
+  }
+
+  function firstOpenNonReturning(name) {
+    return Array.from(document.querySelectorAll(`input[name="${name}"]`)).find((input) => {
+      return choiceIsOpen(input) && input.dataset.returningOnly !== 'true';
+    });
+  }
+
+  function syncReturningLocks() {
+    document.querySelectorAll('.choice input[data-returning-only="true"]').forEach((input) => {
+      const choice = input.closest('.choice');
+      const badge = choice.querySelector('.returning-badge');
+      const open = choiceIsOpen(input);
+      const locked = open && returningLocked(input);
+      choice.classList.toggle('is-returning-locked', locked);
+      if (!open) {
+        choice.classList.add('is-closed');
+        input.disabled = true;
+        if (badge) badge.hidden = true;
+        return;
+      }
+      choice.classList.toggle('is-closed', locked);
+      input.disabled = locked;
+      if (badge) badge.hidden = !locked;
+      if (locked && input.checked) input.checked = false;
+    });
+
+    const background = selected('background');
+    if (!background || background.disabled) {
+      const fallback = firstOpenNonReturning('background');
+      if (fallback) fallback.checked = true;
+    }
+    const base = selected('base');
+    if (!base || base.disabled) {
+      const fallback = firstOpenNonReturning('base');
+      if (fallback) fallback.checked = true;
+    }
+  }
+
   function syncPeopleLock() {
     const allowed = peopleAllowed();
     const block = document.getElementById('peopleBlock');
@@ -921,13 +1083,18 @@ layout: none
     block.classList.toggle('is-locked', !allowed);
     hint.hidden = allowed;
     fieldset.querySelectorAll('input').forEach((input) => {
-      const closed = input.closest('.choice').classList.contains('is-closed');
+      const closed = input.closest('.choice').classList.contains('is-closed') || !choiceIsOpen(input) || returningLocked(input);
       input.disabled = !allowed || closed;
     });
     if (!allowed) {
-      const firstOpen = fieldset.querySelector('input:not(.keep)');
       const one = Array.from(fieldset.querySelectorAll('input')).find((el) => Number(el.dataset.multiplier) === 1 && !el.closest('.choice').classList.contains('is-closed'));
       if (one) one.checked = true;
+    } else {
+      const people = selected('people');
+      if (!people || people.disabled) {
+        const fallback = firstOpenNonReturning('people');
+        if (fallback) fallback.checked = true;
+      }
     }
   }
 
@@ -950,6 +1117,13 @@ layout: none
     let extraMax = 0;
     let starting = base.dataset.starting === 'true' || (background && background.dataset.starting === 'true');
     const lines = [];
+
+    lines.push({
+      label: `委託經驗：${experienceLabel()}`,
+      min: null,
+      max: null,
+      noteOnly: true
+    });
 
     lines.push({
       label: `主品項：${base.dataset.name}`,
@@ -998,10 +1172,24 @@ layout: none
 
     const subMin = baseMin + bgMin + extraMin;
     const subMax = baseMax + bgMax + extraMax;
-    const percentAddon = addons.find((addon) => addon.dataset.percentage);
-    const percent = percentAddon ? Number(percentAddon.dataset.percentage) : 0;
-    const surchargeMin = percent ? subMin * percent / 100 : 0;
-    const surchargeMax = percent ? subMax * percent / 100 : 0;
+    const surcharges = [];
+    let surchargeMin = 0;
+    let surchargeMax = 0;
+    addons.forEach((addon) => {
+      if (!addon.dataset.percentage) return;
+      const pctMin = Number(addon.dataset.percentage);
+      const pctMax = addon.dataset.percentageMax != null ? Number(addon.dataset.percentageMax) : pctMin;
+      const addonMin = Math.round(subMin * pctMin / 100);
+      const addonMax = Math.round(subMax * pctMax / 100);
+      const pctLabel = pctMax !== pctMin ? `+${pctMin}%～${pctMax}%` : `+${pctMin}%`;
+      surchargeMin += addonMin;
+      surchargeMax += addonMax;
+      surcharges.push({
+        label: `${addon.dataset.name}（${pctLabel}）`,
+        min: addonMin,
+        max: addonMax
+      });
+    });
 
     return {
       lines,
@@ -1009,17 +1197,26 @@ layout: none
       note,
       subMin,
       subMax,
+      surcharges,
       surchargeMin,
       surchargeMax,
-      percent,
       totalMin: subMin + surchargeMin,
       totalMax: subMax + surchargeMax,
       starting,
-      hasRange: subMax !== subMin
+      hasRange: subMax !== subMin || surchargeMax !== surchargeMin
     };
   }
 
+  function rangeMoney(min, max, starting) {
+    return money(min, max !== min ? max : null, starting);
+  }
+
+  function surchargeMoney(min, max) {
+    return `+${rangeMoney(min, max, false)}`;
+  }
+
   function renderReceipt() {
+    syncReturningLocks();
     syncPeopleLock();
     const state = quoteState();
     const date = new Date();
@@ -1030,7 +1227,7 @@ layout: none
       list.innerHTML = '<li class="receipt-empty"><span class="label">請先選擇主品項</span></li>';
       document.getElementById('receiptSubtotal').textContent = '—';
       document.getElementById('receiptTotal').textContent = '—';
-      document.getElementById('receiptSurchargeRow').hidden = true;
+      document.getElementById('receiptSurcharges').innerHTML = '';
       return;
     }
     state.lines.forEach((line) => {
@@ -1069,16 +1266,22 @@ layout: none
       li.appendChild(body);
       list.appendChild(li);
     }
-    document.getElementById('receiptSubtotal').textContent = money(state.subMin, state.hasRange ? state.subMax : null, state.starting);
-    const surchargeRow = document.getElementById('receiptSurchargeRow');
-    if (state.percent) {
-      surchargeRow.hidden = false;
-      surchargeRow.querySelector('span').textContent = `不公開委託 +${state.percent}%`;
-      document.getElementById('receiptSurcharge').textContent = money(state.surchargeMin, state.hasRange ? state.surchargeMax : null, false);
-    } else {
-      surchargeRow.hidden = true;
-    }
-    document.getElementById('receiptTotal').textContent = money(state.totalMin, state.hasRange ? state.totalMax : null, state.starting);
+    document.getElementById('receiptSubtotal').textContent = rangeMoney(state.subMin, state.subMax, state.starting);
+    const surchargeBox = document.getElementById('receiptSurcharges');
+    surchargeBox.innerHTML = '';
+    state.surcharges.forEach((surcharge) => {
+      const row = document.createElement('div');
+      row.className = 'receipt-surcharge';
+      const label = document.createElement('span');
+      label.textContent = surcharge.label;
+      const price = document.createElement('span');
+      price.className = 'receipt-price tabular';
+      price.textContent = surchargeMoney(surcharge.min, surcharge.max);
+      row.appendChild(label);
+      row.appendChild(price);
+      surchargeBox.appendChild(row);
+    });
+    document.getElementById('receiptTotal').textContent = rangeMoney(state.totalMin, state.totalMax, state.starting);
   }
 
   function quoteText(state) {
@@ -1098,9 +1301,11 @@ layout: none
       else rows.push(`${line.label}    ${money(line.min, line.max === line.min ? null : line.max, line.starting)}`);
     });
     rows.push('');
-    rows.push(`小計：${money(state.subMin, state.hasRange ? state.subMax : null, state.starting)}`);
-    if (state.percent) rows.push(`不公開委託 +${state.percent}%：${money(state.surchargeMin, state.hasRange ? state.surchargeMax : null, false)}`);
-    rows.push(`預估總價：${money(state.totalMin, state.hasRange ? state.totalMax : null, state.starting)}`);
+    rows.push(`小計：${rangeMoney(state.subMin, state.subMax, state.starting)}`);
+    state.surcharges.forEach((surcharge) => {
+      rows.push(`${surcharge.label}：${surchargeMoney(surcharge.min, surcharge.max)}`);
+    });
+    rows.push(`預估總價：${rangeMoney(state.totalMin, state.totalMax, state.starting)}`);
     rows.push('');
     rows.push('此為預估報價，實際金額以討論確認為準');
     rows.push('IG/Threads: @risppf666');
@@ -1164,11 +1369,11 @@ layout: none
       blocks.push({ text: line.label, price, font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: !line.noteOnly });
     });
     blocks.push({ rule: true, gap: 22 });
-    blocks.push({ text: '小計', price: money(state.subMin, state.hasRange ? state.subMax : null, state.starting), font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: true });
-    if (state.percent) {
-      blocks.push({ text: `不公開委託 +${state.percent}%`, price: money(state.surchargeMin, state.hasRange ? state.surchargeMax : null, false), font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: true });
-    }
-    blocks.push({ text: '預估總價', price: money(state.totalMin, state.hasRange ? state.totalMax : null, state.starting), font: '700 30px "Noto Serif TC", serif', color: '#7A1F2B', size: 30, gap: 22, leader: true });
+    blocks.push({ text: '小計', price: rangeMoney(state.subMin, state.subMax, state.starting), font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: true });
+    state.surcharges.forEach((surcharge) => {
+      blocks.push({ text: surcharge.label, price: surchargeMoney(surcharge.min, surcharge.max), font: '500 22px "Noto Sans TC", sans-serif', color: '#2A211B', size: 22, gap: 16, leader: true });
+    });
+    blocks.push({ text: '預估總價', price: rangeMoney(state.totalMin, state.totalMax, state.starting), font: '700 30px "Noto Serif TC", serif', color: '#7A1F2B', size: 30, gap: 22, leader: true });
     blocks.push({ rule: true, gap: 22 });
     pushWrapped('此為預估報價，實際金額以討論確認為準', '400 18px "Noto Sans TC", sans-serif', '#5A4B3C', 18, 18);
     blocks.push({ text: 'IG/Threads: @risppf666', font: '600 20px "Noto Sans TC", sans-serif', color: '#B83A28', size: 20, gap: 14 });
@@ -1257,12 +1462,28 @@ layout: none
     }
   }
 
+  async function copyEmail() {
+    const email = 'amber220623@gmail.com';
+    const button = document.getElementById('copyEmail');
+    const status = document.getElementById('emailCopyStatus');
+    try {
+      await navigator.clipboard.writeText(email);
+      button.textContent = '已複製 ✓';
+      button.setAttribute('aria-label', '已複製電子信箱');
+      status.textContent = '已複製電子信箱。';
+    } catch (err) {
+      status.textContent = '無法自動複製，請手動複製信箱。';
+      window.prompt('請手動複製信箱：', email);
+    }
+  }
+
   fillPriceLabels();
   document.getElementById('quoteForm').addEventListener('change', renderReceipt);
   document.getElementById('clientNickname').addEventListener('input', renderReceipt);
   document.getElementById('clientNote').addEventListener('input', renderReceipt);
   document.getElementById('saveQuoteBtn').addEventListener('click', saveQuoteImage);
   document.getElementById('copyQuoteBtn').addEventListener('click', copyQuote);
+  document.getElementById('copyEmail').addEventListener('click', copyEmail);
   renderReceipt();
 </script>
 </body>
